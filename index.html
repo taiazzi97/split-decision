@@ -40,8 +40,29 @@ html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #120d
 </div>
 <script src="index.js"></script>
 <script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":35004028,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":35442300,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const GODOT_THREADS_ENABLED = false;
+
+// How many dots of the screen the game uses for each point of the page: an iPhone has 3, and drawing them all makes it slow.
+// The game changes it with the Graphics setting (scripts/alley.gd).
+window.sharpest = 2;
+(function () {
+	const real = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+	if (real && real.get && real.configurable) {
+		Object.defineProperty(window, 'devicePixelRatio', { configurable: true, get: () => Math.min(real.get.call(window), window.sharpest) });
+	}
+	// For every picture the engine asks the graphics chip if it's cutting the drawing to a box, and waits for the answer
+	// until the chip is done. The page knows it already: it saw the engine switch it.
+	const gl = window.WebGL2RenderingContext && WebGL2RenderingContext.prototype;
+	if (gl) {
+		const SCISSOR = 0x0C11;
+		const on = new WeakMap();
+		const enable = gl.enable, disable = gl.disable, ask = gl.getParameter;
+		gl.enable = function (what) { if (what === SCISSOR) { on.set(this, true); } return enable.call(this, what); };
+		gl.disable = function (what) { if (what === SCISSOR) { on.set(this, false); } return disable.call(this, what); };
+		gl.getParameter = function (what) { return what === SCISSOR ? on.get(this) === true : ask.call(this, what); };
+	}
+}());
 
 // What the notch, the round corners and the Home bar cover: left, top, right, bottom, and the page's width (scripts/phone.gd).
 // ?safe=59,0,59,21 pretends (for trying it on a computer).
@@ -81,7 +102,12 @@ window.phoneSafe = function () {
 				}
 			}
 		},
-	}).then(() => {
+	}).then(() => new Promise((go) => {
+		// The game draws everything once behind this page, so nothing has to be prepared in the middle of a throw.
+		// It says when it's done (scripts/card_fx.gd); if it doesn't, the page goes away by itself.
+		window.warmedUp = go;
+		setTimeout(go, 20000);
+	})).then(() => {
 		status.remove();
 		if (navigator.storage && navigator.storage.persist) {
 			navigator.storage.persist();   // please don't throw the saves away

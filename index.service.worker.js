@@ -2,7 +2,7 @@
 // game starts from that copy. A new version is fetched in the background while you play, and takes over the next
 // time the game is opened. (tools/phone.sh puts it in place of Godot's own, which didn't keep the big files on the
 // first visit, and fills in VERSION and FILES.)
-const VERSION = '0d7b3445683fcd85';
+const VERSION = '881d9525edabecd8';
 const FILES = ["index.144x144.png", "index.180x180.png", "index.512x512.png", "index.apple-touch-icon.png", "index.audio.position.worklet.js", "index.audio.worklet.js", "index.html", "index.icon.png", "index.js", "index.manifest.json", "index.pck", "index.png", "index.wasm"];
 const PREFIX = 'split-decision-';
 const NAME = PREFIX + VERSION;
