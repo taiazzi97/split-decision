@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- The page of the phone version (the "Phone" export preset). Full screen under the notch when it's opened from the Home Screen. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Split Decision">
+<meta name="theme-color" content="#120d22">
+<title>Split Decision</title>
+<style>
+html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #120d22; overflow: hidden; overscroll-behavior: none; position: fixed; inset: 0;
+	touch-action: none; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+#canvas { display: block; outline: none; touch-action: none; }
+#covered { position: fixed; visibility: hidden; pointer-events: none;
+	padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#status { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; padding: 32px;
+	background: #120d22; color: #fff8ea; font: 500 16px/1.4 ui-rounded, system-ui, sans-serif; text-align: center; }
+#status img { width: 112px; height: 112px; border-radius: 26px; }
+#track { width: min(260px, 70vw); height: 14px; border-radius: 99px; border: 3px solid #fff8ea; overflow: hidden; }
+#fill { width: 0; height: 100%; background: #ef6a4c; border-radius: 99px; }
+#tip { max-width: 340px; font-size: 14px; color: #d2c6ee; }
+#tip b { color: #ffc93c; font-weight: 600; }
+</style>
+<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+<link rel="manifest" href="index.manifest.json">
+
+</head>
+<body>
+<canvas id="canvas"></canvas>
+<div id="covered"></div>
+<div id="status">
+	<img src="index.apple-touch-icon.png" alt="">
+	<div id="word">Loading…</div>
+	<div id="track"><div id="fill"></div></div>
+	<div id="tip" hidden>For the full screen, and to play without a connection: tap <b>Share</b>, then <b>Add to Home Screen</b>.</div>
+</div>
+<script src="index.js"></script>
+<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":false,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":35004028,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_THREADS_ENABLED = false;
+
+// What the notch, the round corners and the Home bar cover: left, top, right, bottom, and the page's width (scripts/phone.gd).
+// ?safe=59,0,59,21 pretends (for trying it on a computer).
+window.phoneSafe = function () {
+	const asked = new URLSearchParams(location.search).get('safe');
+	const c = getComputedStyle(document.getElementById('covered'));
+	const real = [c.paddingLeft, c.paddingTop, c.paddingRight, c.paddingBottom].map(parseFloat);
+	return (window.pretendSafe || (asked ? asked.split(',').map(Number) : real)).concat([window.innerWidth]);
+};
+
+(function () {
+	const status = document.getElementById('status');
+	const word = document.getElementById('word');
+	const fill = document.getElementById('fill');
+	const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+	if (!standalone && /iPhone|iPad|iPod/.test(navigator.userAgent)) {
+		document.getElementById('tip').hidden = false;
+	}
+	for (const gesture of ['gesturestart', 'contextmenu', 'dblclick']) {
+		document.addEventListener(gesture, (e) => e.preventDefault());
+	}
+	function failed(err) {
+		console.error(err);
+		word.textContent = 'It could not start: ' + (err && err.message ? err.message : err);
+	}
+	const missing = Engine.getMissingFeatures({ threads: GODOT_THREADS_ENABLED });
+	if (missing.length) {
+		failed('this browser is missing ' + missing.join(', '));
+		return;
+	}
+	new Engine(GODOT_CONFIG).startGame({
+		onProgress(current, total) {
+			if (total > 0) {
+				fill.style.width = Math.round(100 * current / total) + '%';
+				if (current >= total) {
+					word.textContent = 'Setting up the pins…';
+				}
+			}
+		},
+	}).then(() => {
+		status.remove();
+		if (navigator.storage && navigator.storage.persist) {
+			navigator.storage.persist();   // please don't throw the saves away
+		}
+	}, failed);
+}());
+</script>
+</body>
+</html>
+
